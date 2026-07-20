@@ -1,0 +1,887 @@
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script>
+(() => {
+  const { useState, useRef, useEffect } = React;
+  const STORE_URL = "https://naver.me/5qL32NAG";
+  function withUTM(url, campaign) {
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}utm_source=manseryeok_app&utm_medium=web&utm_campaign=${campaign}`;
+  }
+  const LUNAR_DATA = [
+    2197849277,
+    2193884334,
+    2194016855,
+    2197706061,
+    3267628326,
+    2194017685,
+    2197898837,
+    2193884522,
+    3267758509,
+    2197824861,
+    2193884334,
+    2197842523,
+    3267627597,
+    2193886501,
+    2197839273,
+    2194017109,
+    3267626346,
+    2197826266,
+    2194016605,
+    2197845179,
+    3267626139,
+    2193885771,
+    2197838667,
+    2193884841,
+    3267627732,
+    2197965749,
+    2193883830,
+    2194016603,
+    3271566647,
+    2193884311,
+    2197710422,
+    2193886794,
+    3267759781,
+    2197903017,
+    2194015669,
+    2193883830,
+    3271637166,
+    2193885486,
+    2197912717,
+    2193886357,
+    3267628362,
+    2197908874,
+    2194017129,
+    2194015597,
+    3271639643,
+    2193883741,
+    2193885485,
+    2197826859,
+    3267627669,
+    2197847381,
+    2193886026,
+    2194017109,
+    3271644501,
+    2194015451,
+    2193883739,
+    2197895255,
+    3267626283,
+    2197850779,
+    2193884821,
+    2193884842,
+    3271584490,
+    2194016949,
+    2193884342,
+    2197834414,
+    3267758679,
+    2193884455,
+    2197698342,
+    2194017685,
+    3271587509,
+    2193884522,
+    2194016685,
+    2197837021,
+    3267626158,
+    2193885774,
+    2197835085,
+    2193886501,
+    3271593305,
+    2193886036,
+    2194017642,
+    2197907802,
+    3267758427,
+    2193884315,
+    2197834395,
+    2193885771,
+    3271600935,
+    2193884837,
+    2193884884,
+    2197973877,
+    3267625654,
+    2194016603,
+    2197836983,
+    2193884311,
+    3267626571,
+    2197698378,
+    2194017957,
+    2197849817,
+    3267757485,
+    2193883830,
+    2197838190,
+    2193885486,
+    3267628182,
+    2197835413,
+    2193886538,
+    2194017701,
+    3271567189,
+    2193884524,
+    2197977787,
+    2193883741,
+    3267627309,
+    2197839019,
+    2193885845,
+    2193886026,
+    3271637834,
+    2194017109,
+    2197853533,
+    2193884346,
+    3267758683,
+    2197837143,
+    2193884459,
+    2193885845,
+    3271576469,
+    2193884842,
+    2194016981,
+    2197825205,
+    3267626166,
+    2197842542,
+    2194016855,
+    2193884455,
+    3271448230,
+    2194017683,
+    2193884586,
+    2197830506,
+    3267758445,
+    2197861551,
+    2193884334,
+    2193885773,
+    3271650573,
+    2193886501,
+    2193886546,
+    2197839316,
+    3267758954,
+    2194016621,
+    2197824859,
+    2193884315,
+    3271588439,
+    2193885771,
+    2193885989,
+    2197904165,
+    3267626708,
+    2194016986,
+    2197895350
+  ];
+  const LUNAR_BASE_YEAR = 1900;
+  const LUNAR_MIN_YEAR = 1900;
+  const LUNAR_MAX_YEAR = 2050;
+  const LUNAR_OFFSET_1899 = 328705;
+  const SOLAR_OFFSET_1899 = 328718;
+  const SOLAR_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 29];
+  function ld(year) {
+    return LUNAR_DATA[year - LUNAR_BASE_YEAR];
+  }
+  function intercalationMonth(year) {
+    return ld(year) >> 12 & 15;
+  }
+  function isSolarLeapYear(year) {
+    return (ld(year) >>> 30 & 1) > 0;
+  }
+  function lunarMonthDays(year, month, isInter) {
+    const d = ld(year);
+    if (isInter && intercalationMonth(year) === month) {
+      return (d >> 16 & 1) > 0 ? 30 : 29;
+    }
+    return (d >> 12 - month & 1) > 0 ? 30 : 29;
+  }
+  function solarMonthDays(year, month) {
+    return month === 2 && isSolarLeapYear(year) ? 29 : SOLAR_DAYS[month - 1];
+  }
+  function lunarDaysBeforeYear(year) {
+    let days = LUNAR_OFFSET_1899;
+    for (let y = LUNAR_BASE_YEAR; y <= year; y++) days += ld(y) >>> 17 & 511;
+    return days;
+  }
+  function solarDaysBeforeYear(year) {
+    let days = SOLAR_OFFSET_1899;
+    for (let y = LUNAR_BASE_YEAR; y <= year; y++) days += isSolarLeapYear(y) ? 366 : 365;
+    return days;
+  }
+  function lunarDaysBeforeMonth(year, month, isInter) {
+    let days = 0;
+    for (let m = 1; m <= month; m++) days += lunarMonthDays(year, m, false);
+    if (isInter) {
+      const im = intercalationMonth(year);
+      if (im > 0 && im < month + 1) days += lunarMonthDays(year, im, true);
+    }
+    return days;
+  }
+  function solarDaysBeforeMonth(year, month) {
+    let days = 0;
+    for (let m = 1; m <= month; m++) days += solarMonthDays(year, m);
+    return days;
+  }
+  function lunarAbsDays(year, month, day, isInter) {
+    let days = lunarDaysBeforeYear(year - 1) + lunarDaysBeforeMonth(year, month - 1, true) + day;
+    if (isInter && intercalationMonth(year) === month) days += lunarMonthDays(year, month, false);
+    return days;
+  }
+  function solarAbsDays(year, month, day) {
+    return solarDaysBeforeYear(year - 1) + solarDaysBeforeMonth(year, month - 1) + day - 43;
+  }
+  function lunarToSolar(year, month, day, isInter) {
+    const absDays = lunarAbsDays(year, month, day, isInter);
+    const solarYear = absDays < solarAbsDays(year + 1, 1, 1) ? year : year + 1;
+    for (let m = 12; m >= 1; m--) {
+      const absByMonth = solarAbsDays(solarYear, m, 1);
+      if (absDays >= absByMonth) return { year: solarYear, month: m, day: absDays - absByMonth + 1 };
+    }
+    return null;
+  }
+  const GAN = ["\uAC11", "\uC744", "\uBCD1", "\uC815", "\uBB34", "\uAE30", "\uACBD", "\uC2E0", "\uC784", "\uACC4"];
+  const GAN_HANJA = ["\u7532", "\u4E59", "\u4E19", "\u4E01", "\u620A", "\u5DF1", "\u5E9A", "\u8F9B", "\u58EC", "\u7678"];
+  const GAN_OHAENG = ["\uBAA9", "\uBAA9", "\uD654", "\uD654", "\uD1A0", "\uD1A0", "\uAE08", "\uAE08", "\uC218", "\uC218"];
+  const GAN_EUMYANG = ["\uC591", "\uC74C", "\uC591", "\uC74C", "\uC591", "\uC74C", "\uC591", "\uC74C", "\uC591", "\uC74C"];
+  const JI = ["\uC790", "\uCD95", "\uC778", "\uBB18", "\uC9C4", "\uC0AC", "\uC624", "\uBBF8", "\uC2E0", "\uC720", "\uC220", "\uD574"];
+  const JI_HANJA = ["\u5B50", "\u4E11", "\u5BC5", "\u536F", "\u8FB0", "\u5DF3", "\u5348", "\u672A", "\u7533", "\u9149", "\u620C", "\u4EA5"];
+  const JI_OHAENG = ["\uC218", "\uD1A0", "\uBAA9", "\uBAA9", "\uD1A0", "\uD654", "\uD654", "\uD1A0", "\uAE08", "\uAE08", "\uD1A0", "\uC218"];
+  const JI_EUMYANG = ["\uC74C", "\uC74C", "\uC591", "\uC74C", "\uC591", "\uC591", "\uC74C", "\uC74C", "\uC591", "\uC74C", "\uC591", "\uC591"];
+  const JI_ANIMAL = ["\uC950", "\uC18C", "\uD638\uB791\uC774", "\uD1A0\uB07C", "\uC6A9", "\uBC40", "\uB9D0", "\uC591", "\uC6D0\uC22D\uC774", "\uB2ED", "\uAC1C", "\uB3FC\uC9C0"];
+  const SIPSUNG_GEN = { \uBAA9: "\uD654", \uD654: "\uD1A0", \uD1A0: "\uAE08", \uAE08: "\uC218", \uC218: "\uBAA9" };
+  const SIPSUNG_OVER = { \uBAA9: "\uD1A0", \uD1A0: "\uC218", \uC218: "\uD654", \uD654: "\uAE08", \uAE08: "\uBAA9" };
+  function sipsung(ilganOh, ilganEum, targetOh, targetEum) {
+    const same = ilganEum === targetEum;
+    if (targetOh === ilganOh) return same ? "\uBE44\uACAC" : "\uAC81\uC7AC";
+    if (SIPSUNG_GEN[ilganOh] === targetOh) return same ? "\uC2DD\uC2E0" : "\uC0C1\uAD00";
+    if (SIPSUNG_OVER[ilganOh] === targetOh) return same ? "\uD3B8\uC7AC" : "\uC815\uC7AC";
+    if (SIPSUNG_OVER[targetOh] === ilganOh) return same ? "\uD3B8\uAD00" : "\uC815\uAD00";
+    return same ? "\uD3B8\uC778" : "\uC815\uC778";
+  }
+  const TWELVE_STAGES = ["\uC7A5\uC0DD", "\uBAA9\uC695", "\uAD00\uB300", "\uAC74\uB85D", "\uC81C\uC655", "\uC1E0", "\uBCD1", "\uC0AC", "\uBB18", "\uC808", "\uD0DC", "\uC591"];
+  const GAN_JANGSAENG_JI = [11, 6, 2, 9, 2, 9, 5, 0, 8, 3];
+  function twelveStage(ganIdx, jiIdx) {
+    const isYang = ganIdx % 2 === 0;
+    const start = GAN_JANGSAENG_JI[ganIdx];
+    const diff = isYang ? ((jiIdx - start) % 12 + 12) % 12 : ((start - jiIdx) % 12 + 12) % 12;
+    return TWELVE_STAGES[diff];
+  }
+  const OHAENG_LIST = ["\uBAA9", "\uD654", "\uD1A0", "\uAE08", "\uC218"];
+  const OHAENG_HANJA = { \uBAA9: "\u6728", \uD654: "\u706B", \uD1A0: "\u571F", \uAE08: "\u91D1", \uC218: "\u6C34" };
+  const OHAENG_COLOR = { \uBAA9: "#5B9E4D", \uD654: "#E8722C", \uD1A0: "#C99A2E", \uAE08: "#8E8878", \uC218: "#4E7FB5" };
+  const OHAENG_KEYWORD = {
+    \uBAA9: "\uC131\uC7A5 \xB7 \uC2DC\uC791 \xB7 \uC778(\u4EC1)",
+    \uD654: "\uC5F4\uC815 \xB7 \uD45C\uD604 \xB7 \uC608(\u79AE)",
+    \uD1A0: "\uC911\uC2EC \xB7 \uC2E0\uB8B0 \xB7 \uC2E0(\u4FE1)",
+    \uAE08: "\uACB0\uB2E8 \xB7 \uC815\uB9AC \xB7 \uC758(\u7FA9)",
+    \uC218: "\uC9C0\uD61C \xB7 \uC720\uC5F0 \xB7 \uC9C0(\u667A)"
+  };
+  const ILGAN_DESC = {
+    \uAC11: "\uD070 \uB098\uBB34\uCC98\uB7FC \uACE7\uAC8C \uBED7\uC5B4\uAC00\uB294 \uAE30\uC6B4. \uB9AC\uB354\uC2ED\uACFC \uCD94\uC9C4\uB825\uC774 \uAC15\uD558\uACE0, \uC0C8\uB85C\uC6B4 \uC77C\uC744 \uC2DC\uC791\uD558\uB294 \uB370 \uB2A5\uD569\uB2C8\uB2E4.",
+    \uC744: "\uB369\uAD74\uACFC \uD654\uCD08\uCC98\uB7FC \uC720\uC5F0\uD55C \uAE30\uC6B4. \uBD80\uB4DC\uB7FD\uC9C0\uB9CC \uB048\uC9C8\uAE30\uAC8C \uBAA9\uD45C\uB97C \uD5A5\uD574 \uB098\uC544\uAC00\uB294 \uC0DD\uBA85\uB825\uC774 \uC788\uC2B5\uB2C8\uB2E4.",
+    \uBCD1: "\uD0DC\uC591\uCC98\uB7FC \uBC1D\uACE0 \uB728\uAC70\uC6B4 \uAE30\uC6B4. \uC874\uC7AC\uAC10\uC774 \uD06C\uACE0 \uC8FC\uBCC0\uC744 \uD658\uD558\uAC8C \uBE44\uCD94\uB294 \uC5F4\uC815\uACFC \uD45C\uD604\uB825\uC774 \uB3CB\uBCF4\uC785\uB2C8\uB2E4.",
+    \uC815: "\uCD1B\uBD88\uACFC \uB2EC\uBE5B \uAC19\uC740 \uC12C\uC138\uD55C \uAE30\uC6B4. \uB530\uB73B\uD558\uACE0 \uD5CC\uC2E0\uC801\uC774\uBA70, \uC740\uC740\uD558\uAC8C \uC624\uB798 \uD0C0\uC624\uB974\uB294 \uC9D1\uC911\uB825\uC774 \uC788\uC2B5\uB2C8\uB2E4.",
+    \uBB34: "\uD070 \uC0B0\uACFC \uB300\uC9C0 \uAC19\uC740 \uAE30\uC6B4. \uBB35\uC9C1\uD55C \uC2E0\uB8B0\uAC10\uACFC \uD3EC\uC6A9\uB825\uC73C\uB85C \uC0AC\uB78C\uB4E4\uC758 \uC911\uC2EC\uC774 \uB418\uB294 \uD798\uC774 \uC788\uC2B5\uB2C8\uB2E4.",
+    \uAE30: "\uAE30\uB984\uC9C4 \uBC2D\uACFC \uAC19\uC740 \uAE30\uC6B4. \uC138\uC2EC\uD558\uAC8C \uAC00\uAFB8\uACE0 \uAE38\uB7EC\uB0B4\uB294 \uC2E4\uC18D\uD615\uC73C\uB85C, \uD604\uC2E4 \uAC10\uAC01\uC774 \uB6F0\uC5B4\uB0A9\uB2C8\uB2E4.",
+    \uACBD: "\uBC14\uC704\uC640 \uBB34\uC1E0 \uAC19\uC740 \uAE30\uC6B4. \uACB0\uB2E8\uB825\uACFC \uC758\uB9AC\uAC00 \uAC15\uD558\uACE0, \uD55C\uBC88 \uC815\uD55C \uC6D0\uCE59\uC740 \uB05D\uAE4C\uC9C0 \uC9C0\uD0A4\uB294 \uAC15\uC9C1\uD568\uC774 \uC788\uC2B5\uB2C8\uB2E4.",
+    \uC2E0: "\uBCF4\uC11D\uACFC \uC608\uB9AC\uD55C \uCE7C\uB0A0 \uAC19\uC740 \uAE30\uC6B4. \uC12C\uC138\uD558\uACE0 \uC644\uBCBD\uC8FC\uC758\uC801\uC774\uBA70, \uB2E4\uB4EC\uACE0 \uC815\uC81C\uD558\uB294 \uAC10\uAC01\uC774 \uD0C1\uC6D4\uD569\uB2C8\uB2E4.",
+    \uC784: "\uD070 \uAC15\uACFC \uBC14\uB2E4 \uAC19\uC740 \uAE30\uC6B4. \uC2A4\uCF00\uC77C\uC774 \uD06C\uACE0 \uD3EC\uC6A9\uB825\uC774 \uB113\uC73C\uBA70, \uC9C0\uD61C\uB86D\uAC8C \uD750\uB984\uC744 \uC77D\uB294 \uD798\uC774 \uC788\uC2B5\uB2C8\uB2E4.",
+    \uACC4: "\uC774\uC2AC\uBE44\uC640 \uC0D8\uBB3C \uAC19\uC740 \uAE30\uC6B4. \uC870\uC6A9\uD558\uC9C0\uB9CC \uC2A4\uBA70\uB4DC\uB294 \uC601\uD5A5\uB825\uC774 \uC788\uACE0, \uC9C1\uAD00\uACFC \uC0C1\uC0C1\uB825\uC774 \uD48D\uBD80\uD569\uB2C8\uB2E4."
+  };
+  const MENU = [
+    { icon: "\u547D", name: "\uC0AC\uC8FC (1\uC778)", price: "15,000\uC6D0" },
+    { icon: "\u7DE3", name: "\uAD81\uD569", price: "30,000\uC6D0" },
+    { icon: "\u64C7", name: "\uACB0\uD63C \xB7 \uC774\uC0AC\uD0DD\uC77C", price: "35,000\uC6D0" },
+    { icon: "\u540D", name: "\uC791\uBA85 \xB7 \uAC1C\uBA85", price: "60,000\uC6D0" }
+  ];
+  const OHAENG_GENERATES = { \uBAA9: "\uD654", \uD654: "\uD1A0", \uD1A0: "\uAE08", \uAE08: "\uC218", \uC218: "\uBAA9" };
+  const OHAENG_OVERCOMES = { \uBAA9: "\uD1A0", \uD1A0: "\uC218", \uC218: "\uD654", \uD654: "\uAE08", \uAE08: "\uBAA9" };
+  function ohaengRelation(mine, partner) {
+    if (mine === partner) {
+      return { type: "\uBE44\uD654", desc: "\uAC19\uC740 \uC624\uD589\uC774\uB77C \uD1B5\uD558\uB294 \uBD80\uBD84\uC774 \uB9CE\uACE0 \uD3B8\uC548\uD558\uAC8C \uB290\uAEF4\uC9C0\uB294 \uC0AC\uC774\uC608\uC694. \uB2E4\uB9CC \uC11C\uB85C \uBD80\uB52A\uD788\uB294 \uC9C0\uC810\uB3C4 \uBE44\uC2B7\uD574\uC11C, \uAC08\uB4F1\uC774 \uC0DD\uAE30\uBA74 \uAE38\uC5B4\uC9C8 \uC218 \uC788\uC5B4\uC694." };
+    }
+    if (OHAENG_GENERATES[mine] === partner) {
+      return { type: "\uC0C1\uC0DD", desc: "\uB2F9\uC2E0\uC774 \uC0C1\uB300\uB97C \uC790\uC5F0\uC2A4\uB7FD\uAC8C \uCC59\uAE30\uACE0 \uC774\uB044\uB294 \uAD00\uACC4\uC608\uC694. \uBC30\uB824\uAC00 \uC798 \uD1B5\uD558\uB294 \uD3B8\uC548\uD55C \uAD81\uD569\uC774\uC5D0\uC694." };
+    }
+    if (OHAENG_GENERATES[partner] === mine) {
+      return { type: "\uC0C1\uC0DD", desc: "\uC0C1\uB300\uAC00 \uB2F9\uC2E0\uC5D0\uAC8C \uD798\uC774 \uB418\uC5B4\uC8FC\uB294 \uAD00\uACC4\uC608\uC694. \uAE30\uB300\uACE0 \uC758\uC9C0\uD558\uAE30 \uC88B\uC740 \uAD81\uD569\uC774\uC5D0\uC694." };
+    }
+    if (OHAENG_OVERCOMES[mine] === partner) {
+      return { type: "\uC0C1\uADF9", desc: "\uB2F9\uC2E0\uC774 \uC8FC\uB3C4\uAD8C\uC744 \uC950\uAE30 \uC26C\uC6B4 \uAD00\uACC4\uC608\uC694. \uC790\uADF9\uACFC \uAE34\uC7A5\uC774 \uC788\uC9C0\uB9CC, \uADF8\uB9CC\uD07C \uC11C\uB85C\uB97C \uC131\uC7A5\uC2DC\uD0A4\uB294 \uD798\uB3C4 \uC788\uC5B4\uC694." };
+    }
+    return { type: "\uC0C1\uADF9", desc: "\uC0C1\uB300\uC758 \uAE30\uC6B4\uC774 \uAC15\uD558\uAC8C \uB290\uAEF4\uC9C8 \uC218 \uC788\uB294 \uAD00\uACC4\uC608\uC694. \uCC98\uC74C\uC5D4 \uB04C\uB9AC\uB2E4\uAC00\uB3C4 \uBD80\uB52A\uD788\uB294 \uC9C0\uC810\uC774 \uC0DD\uAE38 \uC218 \uC788\uC5B4\uC694." };
+  }
+  function toJDN(y, m, d) {
+    const a = Math.floor((14 - m) / 12);
+    const yy = y + 4800 - a;
+    const mm = m + 12 * a - 3;
+    return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  }
+  function sunLongitude(jd) {
+    const n = jd - 2451545;
+    const L = (280.46 + 0.9856474 * n) % 360;
+    const g = (357.528 + 0.9856003 * n) % 360 * (Math.PI / 180);
+    let lam = L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g);
+    return (lam % 360 + 360) % 360;
+  }
+  function toJD(y, m, d, hh, mi) {
+    const utc = hh - 9 + mi / 60;
+    return toJDN(y, m, d) - 0.5 + utc / 24;
+  }
+  function ganzhi(idx) {
+    const i = (idx % 60 + 60) % 60;
+    return { g: i % 10, j: i % 12 };
+  }
+  function calcSaju({ year, month, day, hour, minute, unknownTime }) {
+    const cy = year, cm = month, cd = day, ch = hour, cmin = minute;
+    const jd = toJD(cy, cm, cd, unknownTime ? 12 : ch, unknownTime ? 0 : cmin);
+    const lam = sunLongitude(jd);
+    let sajuYear = cy;
+    if (cm <= 2 && lam >= 250 && lam < 315) sajuYear = cy - 1;
+    const yG = ((sajuYear - 4) % 10 + 10) % 10;
+    const yJ = ((sajuYear - 4) % 12 + 12) % 12;
+    const shifted = (lam - 315 + 360) % 360;
+    const mJ = (Math.floor(shifted / 30) + 2) % 12;
+    const inWolGan = (yG % 5 * 2 + 2) % 10;
+    const mG = (inWolGan + (mJ - 2 + 12) % 12) % 10;
+    let dayCy = cy, dayCm = cm, dayCd = cd;
+    if (!unknownTime && ch >= 23) {
+      const next = new Date(cy, cm - 1, cd + 1);
+      dayCy = next.getFullYear();
+      dayCm = next.getMonth() + 1;
+      dayCd = next.getDate();
+    }
+    const dayIdx = (toJDN(dayCy, dayCm, dayCd) + 49) % 60;
+    const { g: dG, j: dJ } = ganzhi(dayIdx);
+    let hourPillar = null;
+    if (!unknownTime) {
+      const h = ch + cmin / 60;
+      const hJ = Math.floor((h + 1) % 24 / 2);
+      const hG = (dG % 5 * 2 + hJ) % 10;
+      hourPillar = { g: hG, j: hJ };
+    }
+    return {
+      pillars: {
+        year: { g: yG, j: yJ },
+        month: { g: mG, j: mJ },
+        day: { g: dG, j: dJ },
+        hour: hourPillar
+      },
+      sajuYear
+    };
+  }
+  function countOhaeng(pillars) {
+    const counts = { \uBAA9: 0, \uD654: 0, \uD1A0: 0, \uAE08: 0, \uC218: 0 };
+    const list = [pillars.year, pillars.month, pillars.day];
+    if (pillars.hour) list.push(pillars.hour);
+    list.forEach((p) => {
+      counts[GAN_OHAENG[p.g]] += 1;
+      counts[JI_OHAENG[p.j]] += 1;
+    });
+    return counts;
+  }
+  function deriveSipsungAndStage(pillars) {
+    const dayG = pillars.day.g;
+    const ilOh = GAN_OHAENG[dayG], ilEum = GAN_EUMYANG[dayG];
+    const withExtras = (p, isDayPillar) => {
+      if (!p) return null;
+      const ganSs = isDayPillar ? "\uC77C\uC6D0" : sipsung(ilOh, ilEum, GAN_OHAENG[p.g], GAN_EUMYANG[p.g]);
+      const jiSs = sipsung(ilOh, ilEum, JI_OHAENG[p.j], JI_EUMYANG[p.j]);
+      const stage = twelveStage(dayG, p.j);
+      return { ...p, ganSipsung: ganSs, jiSipsung: jiSs, stage };
+    };
+    return {
+      year: withExtras(pillars.year, false),
+      month: withExtras(pillars.month, false),
+      day: withExtras(pillars.day, true),
+      hour: pillars.hour ? withExtras(pillars.hour, false) : null
+    };
+  }
+  const css = `
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap');
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
+
+.sc-root {
+  --paper: #F6EEDC; --paper-card: #FBF6E9; --brown: #4A3524; --brown-soft: #8A705A;
+  --gold-1: #E3B94E; --gold-2: #B8860B; --gold-3: #8C6510; --fire: #E8722C; --line: rgba(74,53,36,.28);
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 15% 0%, rgba(255,250,235,.9), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(232,114,44,.08), transparent 45%), var(--paper);
+  color: var(--brown); font-family: 'Pretendard', 'Noto Sans KR', -apple-system, sans-serif;
+  padding: 44px 16px 120px; position: relative;
+}
+.sc-root::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .45;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.6 0 0 0 0 0.5 0 0 0 0 0.35 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.sc-wrap { max-width: 720px; margin: 0 auto; position: relative; }
+.sc-header { text-align: center; margin-bottom: 36px; }
+.sc-result-header { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 22px; }
+.sc-back-btn { background: none; border: none; font-size: 22px; color: var(--brown); cursor: pointer; padding: 6px; line-height: 1; }
+.sc-back-btn:hover { color: var(--fire); }
+.sc-back-btn:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; border-radius: 6px; }
+.sc-result-header-title { font-size: 16px; font-weight: 700; color: var(--brown); letter-spacing: 1px; }
+.sc-brand { font-size: 14px; font-weight: 700; letter-spacing: 8px; color: var(--brown-soft); margin-bottom: 8px; }
+.sc-title {
+  font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: 56px; letter-spacing: 12px; line-height: 1.1; margin: 0;
+  background: linear-gradient(175deg, var(--gold-1) 15%, var(--gold-2) 55%, var(--gold-3) 90%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 2px 3px rgba(140,101,16,.18); filter: drop-shadow(0 1px 0 rgba(255,255,255,.6));
+}
+.sc-title-sub { font-size: 12px; letter-spacing: 6px; color: var(--brown-soft); margin-top: 10px; }
+.sc-title-wrap { position: relative; display: inline-block; }
+.sc-title-seal {
+  position: absolute; top: -6px; right: -44px; width: 36px; height: 36px;
+  background: #A5382C; color: #F4EDE0; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Noto Serif KR', serif; font-size: 19px; font-weight: 900;
+  transform: rotate(5deg); box-shadow: 0 2px 5px rgba(0,0,0,.18);
+}
+.sc-store-link {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; padding: 13px 32px;
+  background: linear-gradient(175deg, var(--gold-1), var(--gold-2)); color: #3D2B12; text-decoration: none; border-radius: 999px;
+  font-size: 15px; font-weight: 900; letter-spacing: 1px; box-shadow: 0 3px 12px rgba(184,134,11,.3);
+  transition: transform .15s, box-shadow .15s;
+}
+.sc-store-link:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(184,134,11,.38); }
+.sc-store-link:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 3px; }
+.sc-charm { display: flex; justify-content: center; margin: 28px 0 6px; }
+.sc-card { background: var(--paper-card); border: 1px solid var(--line); border-radius: 14px; padding: 28px 26px; margin-bottom: 26px; box-shadow: 0 4px 16px rgba(74,53,36,.07); }
+.sc-label { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: var(--brown-soft); display: block; margin-bottom: 10px; }
+.sc-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.sc-field { flex: 1 1 88px; min-width: 80px; }
+.sc-input {
+  width: 100%; box-sizing: border-box; background: transparent; border: none; border-bottom: 2px solid var(--line);
+  font-family: inherit; font-size: 20px; font-weight: 500; color: var(--brown); padding: 10px 4px; text-align: center; outline: none;
+}
+.sc-input:focus { border-color: var(--fire); }
+.sc-unit { font-size: 12px; color: var(--brown-soft); text-align: center; margin-top: 6px; font-weight: 500; }
+.sc-checks { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 20px; }
+.sc-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--brown-soft); cursor: pointer; user-select: none; font-weight: 500; }
+.sc-check input { accent-color: var(--fire); width: 16px; height: 16px; }
+.sc-btn {
+  margin-top: 26px; width: 100%; padding: 15px; font-family: inherit; font-size: 17px; font-weight: 900; letter-spacing: 6px;
+  cursor: pointer; border: none; border-radius: 10px; background: linear-gradient(180deg, #5A4230, #40301F); color: var(--paper-card);
+  transition: filter .2s;
+}
+.sc-btn:hover { filter: brightness(1.15); }
+.sc-btn:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
+.sc-btn:disabled { opacity: .5; cursor: not-allowed; }
+.sc-spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid rgba(246,238,220,.35); border-top-color: var(--paper-card); border-radius: 50%; animation: sc-spin .7s linear infinite; vertical-align: middle; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sc-spinner { animation-duration: 1.4s; } }
+.sc-error { color: var(--fire); font-size: 14px; margin-top: 12px; font-weight: 700; background: rgba(232,114,44,.08); border: 1px solid rgba(232,114,44,.3); border-radius: 8px; padding: 10px 12px; }
+.sc-section-title { font-size: 14px; font-weight: 900; letter-spacing: 5px; color: var(--brown-soft); margin: 38px 0 16px; display: flex; align-items: center; gap: 14px; }
+.sc-section-title::before, .sc-section-title::after { content: ''; flex: 1; border-top: 2px dotted var(--line); }
+
+/* \uC74C/\uC591\uB825 \uC120\uD0DD \uD0ED */
+.sc-type-tabs { display: flex; gap: 8px; margin-bottom: 22px; }
+.sc-type-btn {
+  flex: 1; padding: 12px 6px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--paper-card);
+  font-family: inherit; font-size: 14px; font-weight: 700; color: var(--brown-soft); cursor: pointer; transition: all .15s;
+}
+.sc-type-btn.active { border-color: #40301F; color: var(--paper-card); background: linear-gradient(180deg, #5A4230, #40301F); box-shadow: 0 2px 8px rgba(74,53,36,.25); }
+.sc-type-btn:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
+
+.sc-summary-card { padding: 18px 22px; margin-bottom: 18px; }
+.sc-summary-table { width: 100%; border-collapse: collapse; }
+.sc-summary-table tr { border-bottom: 1px dashed var(--line); }
+.sc-summary-table tr:last-child { border-bottom: none; }
+.sc-summary-table th, .sc-summary-table td { padding: 9px 4px; text-align: left; font-size: 14px; }
+.sc-summary-table th { width: 100px; color: var(--brown-soft); font-weight: 700; letter-spacing: 1px; }
+.sc-summary-table td { color: var(--brown); font-weight: 500; }
+.sc-summary-sub { color: var(--brown-soft); font-size: 12.5px; }
+.sc-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sc-pillar { background: var(--paper-card); border: 1px solid var(--line); border-top: 5px solid var(--gold-2); border-radius: 10px; padding: 16px 8px 18px; text-align: center; position: relative; box-shadow: 0 3px 12px rgba(74,53,36,.08); animation: sc-drop .5s ease backwards; }
+.sc-pillar:nth-child(1){animation-delay:.05s}.sc-pillar:nth-child(2){animation-delay:.15s}
+.sc-pillar:nth-child(3){animation-delay:.25s}.sc-pillar:nth-child(4){animation-delay:.35s}
+@keyframes sc-drop { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .sc-pillar { animation: none; } }
+.sc-pillar.sc-me { border-top-color: var(--fire); }
+.sc-pillar-name { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: var(--brown-soft); margin-bottom: 4px; }
+.sc-sipsung { font-size: 13px; font-weight: 700; color: var(--brown); margin-bottom: 10px; }
+.sc-stage-row { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 10px; }
+.sc-sipsung-sm { font-size: 13px; font-weight: 700; color: var(--brown); }
+.sc-stage-sm { font-size: 11px; font-weight: 500; color: var(--brown-soft); }
+.sc-hanja { font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: 44px; line-height: 1.25; color: var(--brown); }
+.sc-reading { font-size: 12px; color: var(--brown-soft); margin: 2px 0 10px; font-weight: 500; }
+.sc-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #FFF9EC; padding: 3px 10px; border-radius: 999px; margin: 2px; }
+.sc-me-stamp { position: absolute; top: -12px; right: -8px; width: 34px; height: 34px; background: var(--fire); color: #FFF9EC; border-radius: 8px; font-family: 'Noto Serif KR', serif; font-size: 15px; font-weight: 900; display: flex; align-items: center; justify-content: center; transform: rotate(6deg); box-shadow: 0 2px 5px rgba(0,0,0,.2); }
+.sc-empty-pillar { color: rgba(74,53,36,.35); font-size: 14px; padding: 40px 0; font-weight: 500; }
+.sc-bars { display: flex; flex-direction: column; gap: 12px; }
+.sc-bar-row { display: grid; grid-template-columns: 64px 1fr 30px; align-items: center; gap: 12px; }
+.sc-bar-name { font-weight: 900; font-size: 16px; }
+.sc-bar-track { height: 22px; background: rgba(74,53,36,.08); border-radius: 999px; overflow: hidden; }
+.sc-bar-fill { height: 100%; border-radius: 999px; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.sc-bar-count { text-align: right; font-size: 15px; color: var(--brown-soft); font-weight: 700; }
+.sc-analysis { line-height: 1.9; font-size: 15.5px; font-family: 'Noto Sans KR', -apple-system, sans-serif; }
+.sc-analysis strong { color: var(--fire); }
+.sc-note { font-size: 12.5px; color: var(--brown-soft); margin-top: 22px; padding-top: 14px; border-top: 2px dotted var(--line); line-height: 1.75; }
+.sc-menu { list-style: none; margin: 0; padding: 0; }
+.sc-menu li { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; padding: 10px 0; }
+.sc-menu-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: linear-gradient(175deg, var(--gold-1), var(--gold-2)); color: #3D2B12;
+  font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 900;
+  box-shadow: 0 1px 3px rgba(140,101,16,.25);
+}
+.sc-menu .dots { flex: 1; border-bottom: 3px dotted var(--line); transform: translateY(-4px); }
+.sc-menu .price { font-weight: 900; font-variant-numeric: tabular-nums; }
+.sc-reserve { text-align: center; margin-top: 18px; padding-top: 16px; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--brown-soft); display: flex; align-items: center; gap: 12px; }
+.sc-reserve::before, .sc-reserve::after { content: ''; flex: 1; border-top: 2px dotted var(--line); }
+.sc-cta { display: block; text-align: center; margin-top: 18px; padding: 15px; background: linear-gradient(175deg, var(--gold-1), var(--gold-2)); color: #3D2B12; text-decoration: none; border-radius: 10px; font-size: 15px; font-weight: 900; letter-spacing: 1px; box-shadow: 0 3px 12px rgba(184,134,11,.3); transition: transform .15s, box-shadow .15s; }
+.sc-cta:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(184,134,11,.38); }
+
+/* \uD654\uBA74 \uD558\uB2E8 \uACE0\uC815 \uC608\uC57D \uBC14 */
+.sc-floating-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(251,246,233,.92); backdrop-filter: blur(6px);
+  border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(74,53,36,.1);
+  max-width: 720px; margin: 0 auto;
+}
+.sc-float-store {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 13px 8px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 900; letter-spacing: .3px;
+  transition: filter .15s, transform .15s;
+  background: linear-gradient(175deg, var(--gold-1), var(--gold-2)); color: #3D2B12;
+}
+.sc-float-store:hover { filter: brightness(1.05); transform: translateY(-1px); }
+@media (min-width: 760px) {
+  .sc-floating-bar { left: 50%; right: auto; transform: translateX(-50%); width: 100%; border-radius: 16px 16px 0 0; }
+}
+.sc-save-btn {
+  display: block; width: 100%; margin: 14px 0 0; padding: 13px; border-radius: 10px;
+  border: 1.5px solid var(--gold-2); background: var(--paper-card); color: var(--gold-3);
+  font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: 1px; cursor: pointer; transition: all .15s;
+}
+.sc-save-btn:hover { background: #F3E9CF; transform: translateY(-1px); }
+.sc-save-btn:disabled { opacity: .6; cursor: not-allowed; }
+.sc-save-btn:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
+.sc-compat-result { margin-top: 24px; padding-top: 22px; border-top: 2px dotted var(--line); text-align: center; }
+.sc-compat-pair { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 14px; }
+.sc-compat-person { flex: 1; max-width: 140px; }
+.sc-compat-hanja { font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: 52px; line-height: 1; }
+.sc-compat-name { font-size: 13px; color: var(--brown-soft); font-weight: 700; margin-top: 8px; }
+.sc-compat-mark { font-family: 'Noto Serif KR', serif; font-size: 26px; color: var(--gold-2); font-weight: 900; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--gold-2); border-radius: 50%; flex: none; }
+.sc-compat-type { font-family: 'Noto Serif KR', serif; font-size: 20px; font-weight: 900; color: var(--fire); margin-bottom: 8px; }
+.sc-compat-desc { font-size: 15px; line-height: 1.8; margin-bottom: 4px; }
+.sc-footer { text-align: center; font-size: 12px; color: var(--brown-soft); margin-top: 40px; letter-spacing: 3px; font-weight: 500; }
+.sc-hint { font-size: 12px; color: var(--brown-soft); margin-top: 8px; }
+@media (max-width: 560px) {
+  .sc-title { font-size: 38px; letter-spacing: 7px; }
+  .sc-hanja { font-size: 32px; }
+  .sc-pillars { gap: 8px; }
+  .sc-menu li { font-size: 15px; }
+}
+`;
+  function Charm() {
+    return /* @__PURE__ */ React.createElement("svg", { width: "132", height: "157", viewBox: "0 0 160 190", role: "img", "aria-label": "\uBCF5\uC744 \uBD80\uB974\uB294 \uC561\uB9C9\uC774 \uC7A5\uC2DD" }, /* @__PURE__ */ React.createElement("ellipse", { cx: "80", cy: "180", rx: "34", ry: "6", fill: "#4A3524", opacity: "0.12" }), /* @__PURE__ */ React.createElement("ellipse", { cx: "80", cy: "12", rx: "9", ry: "7", fill: "none", stroke: "#2A2118", strokeWidth: "4" }), /* @__PURE__ */ React.createElement("path", { d: "M74,17 C70,22 78,27 74,32 C70,37 78,42 75,46", fill: "none", stroke: "#E85D9E", strokeWidth: "5", strokeLinecap: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M80,17 C84,22 76,27 80,32 C84,37 76,42 79,46", fill: "none", stroke: "#4FA88C", strokeWidth: "5", strokeLinecap: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M86,17 C82,22 90,27 86,32 C82,37 90,42 87,46", fill: "none", stroke: "#E8B23D", strokeWidth: "5", strokeLinecap: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M65,44 C70,38 78,38 80,45 C82,38 90,38 95,44 C90,50 82,48 80,52 C78,48 70,50 65,44 Z", fill: "#E85D9E", stroke: "#2A2118", strokeWidth: "3.5", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("circle", { cx: "80", cy: "46", r: "4", fill: "#C24B5A", stroke: "#2A2118", strokeWidth: "2.5" }), /* @__PURE__ */ React.createElement("path", { d: "M113,58 L150,40 L138,60 L150,80 L138,96 L150,116 L113,96 Z", fill: "#F0C46B", stroke: "#2A2118", strokeWidth: "4.5", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M64,52 L78,28 L90,52 Z", fill: "#F0C46B", stroke: "#2A2118", strokeWidth: "4.5", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M26,80 C26,55 50,42 78,42 C104,42 122,58 122,80 C122,102 104,118 78,118 C50,118 26,105 26,80 Z", fill: "#F0C46B", stroke: "#2A2118", strokeWidth: "5", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M58,100 L48,118 L72,110 Z", fill: "#F0C46B", stroke: "#2A2118", strokeWidth: "4.5", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M60,64 C66,72 66,88 60,96", fill: "none", stroke: "#2A2118", strokeWidth: "3", strokeLinecap: "round" }), /* @__PURE__ */ React.createElement("circle", { cx: "46", cy: "72", r: "5.5", fill: "#2A2118" }), /* @__PURE__ */ React.createElement("circle", { cx: "44", cy: "70", r: "1.8", fill: "#FFFFFF" }), /* @__PURE__ */ React.createElement("ellipse", { cx: "55", cy: "55", rx: "14", ry: "7", fill: "#FFFFFF", opacity: "0.35" }), /* @__PURE__ */ React.createElement("line", { x1: "78", y1: "118", x2: "78", y2: "134", stroke: "#2A2118", strokeWidth: "3.5", strokeLinecap: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M60,134 C60,124 96,124 96,134 L100,146 C100,153 56,153 56,146 Z", fill: "#E8B23D", stroke: "#2A2118", strokeWidth: "4.5", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("line", { x1: "61", y1: "130", x2: "95", y2: "130", stroke: "#2A2118", strokeWidth: "2.2" }), /* @__PURE__ */ React.createElement("circle", { cx: "70", cy: "138", r: "2.6", fill: "#2A2118" }), /* @__PURE__ */ React.createElement("circle", { cx: "86", cy: "138", r: "2.6", fill: "#2A2118" }), /* @__PURE__ */ React.createElement("ellipse", { cx: "70", cy: "130", rx: "7", ry: "3", fill: "#FFFFFF", opacity: "0.35" }), /* @__PURE__ */ React.createElement("line", { x1: "78", y1: "150", x2: "78", y2: "158", stroke: "#2A2118", strokeWidth: "3" }), /* @__PURE__ */ React.createElement("circle", { cx: "78", cy: "163", r: "5", fill: "#C9932E", stroke: "#2A2118", strokeWidth: "3" }));
+  }
+  function Pillar({ name, p, isMe }) {
+    if (!p) {
+      return /* @__PURE__ */ React.createElement("div", { className: "sc-pillar" }, /* @__PURE__ */ React.createElement("div", { className: "sc-pillar-name" }, name), /* @__PURE__ */ React.createElement("div", { className: "sc-empty-pillar" }, "\uC2DC\uAC04", /* @__PURE__ */ React.createElement("br", null), "\uBBF8\uC0C1"));
+    }
+    return /* @__PURE__ */ React.createElement("div", { className: "sc-pillar" + (isMe ? " sc-me" : "") }, isMe && /* @__PURE__ */ React.createElement("div", { className: "sc-me-stamp" }, "\u6211"), /* @__PURE__ */ React.createElement("div", { className: "sc-pillar-name" }, name), p.ganSipsung && /* @__PURE__ */ React.createElement("div", { className: "sc-sipsung" }, p.ganSipsung), /* @__PURE__ */ React.createElement("div", { className: "sc-hanja" }, GAN_HANJA[p.g]), /* @__PURE__ */ React.createElement("div", { className: "sc-reading" }, GAN[p.g], " \xB7 ", GAN_EUMYANG[p.g], GAN_OHAENG[p.g]), /* @__PURE__ */ React.createElement("span", { className: "sc-tag", style: { background: OHAENG_COLOR[GAN_OHAENG[p.g]] } }, OHAENG_HANJA[GAN_OHAENG[p.g]], " ", GAN_OHAENG[p.g]), /* @__PURE__ */ React.createElement("div", { className: "sc-hanja", style: { marginTop: 10 } }, JI_HANJA[p.j]), /* @__PURE__ */ React.createElement("div", { className: "sc-reading" }, JI[p.j], " \xB7 ", JI_EUMYANG[p.j], JI_OHAENG[p.j], " \xB7 ", JI_ANIMAL[p.j]), /* @__PURE__ */ React.createElement("span", { className: "sc-tag", style: { background: OHAENG_COLOR[JI_OHAENG[p.j]] } }, OHAENG_HANJA[JI_OHAENG[p.j]], " ", JI_OHAENG[p.j]), p.jiSipsung && /* @__PURE__ */ React.createElement("div", { className: "sc-stage-row" }, /* @__PURE__ */ React.createElement("span", { className: "sc-sipsung-sm" }, p.jiSipsung), /* @__PURE__ */ React.createElement("span", { className: "sc-stage-sm" }, p.stage)));
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function ManseryeokSeoncheol() {
+    const [step, setStep] = useState("form");
+    const [calType, setCalType] = useState("solar");
+    const [name, setName] = useState("");
+    const [gender, setGender] = useState("");
+    const [solarY, setSolarY] = useState("");
+    const [solarM, setSolarM] = useState("");
+    const [solarD, setSolarD] = useState("");
+    const [lunarY, setLunarY] = useState("");
+    const [lunarM, setLunarM] = useState("");
+    const [lunarD, setLunarD] = useState("");
+    const [hourStr, setHourStr] = useState("");
+    const [minuteStr, setMinuteStr] = useState("");
+    const [unknownTime, setUnknownTime] = useState(false);
+    const [result, setResult] = useState(null);
+    const [meta, setMeta] = useState(null);
+    const [error, setError] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const resultRef = useRef(null);
+    const [partnerY, setPartnerY] = useState("");
+    const [partnerM, setPartnerM] = useState("");
+    const [partnerD, setPartnerD] = useState("");
+    const [compatResult, setCompatResult] = useState(null);
+    const [compatError, setCompatError] = useState("");
+    const buildInput = () => {
+      if (!gender) throw new Error("\uC131\uBCC4\uC744 \uC120\uD0DD\uD574 \uC8FC\uC138\uC694.");
+      let y, m, d;
+      if (calType === "solar") {
+        const yy = +solarY, mm = +solarM, dd = +solarD;
+        if (!yy || yy < 1900 || yy > 2100) throw new Error("\uC5F0\uB3C4\uB294 1900~2100 \uC0AC\uC774\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.");
+        if (!mm || mm < 1 || mm > 12) throw new Error("\uC6D4\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.");
+        const maxDd = new Date(yy, mm, 0).getDate();
+        if (!dd || dd < 1 || dd > maxDd) throw new Error(`${mm}\uC6D4\uC740 ${maxDd}\uC77C\uAE4C\uC9C0 \uC788\uC5B4\uC694.`);
+        y = yy;
+        m = mm;
+        d = dd;
+      } else {
+        const yy = +lunarY, mm = +lunarM, dd = +lunarD;
+        if (!yy || yy < LUNAR_MIN_YEAR || yy > LUNAR_MAX_YEAR) throw new Error(`\uC74C\uB825 \uC5F0\uB3C4\uB294 ${LUNAR_MIN_YEAR}~${LUNAR_MAX_YEAR} \uC0AC\uC774\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.`);
+        if (!mm || mm < 1 || mm > 12) throw new Error("\uC74C\uB825 \uC6D4\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.");
+        const isInter = calType === "lunarLeap";
+        if (isInter && intercalationMonth(yy) !== mm) {
+          const im = intercalationMonth(yy);
+          throw new Error(im ? `${yy}\uB144\uC758 \uC724\uB2EC\uC740 \uC724${im}\uC6D4\uC774\uC5D0\uC694. \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694.` : `${yy}\uB144\uC5D0\uB294 \uC724\uB2EC\uC774 \uC5C6\uC5B4\uC694.`);
+        }
+        const maxD2 = lunarMonthDays(yy, mm, isInter);
+        if (!dd || dd < 1 || dd > maxD2) throw new Error(`${isInter ? "\uC724" : ""}${mm}\uC6D4\uC740 ${maxD2}\uC77C\uAE4C\uC9C0 \uC788\uC5B4\uC694.`);
+        const solar = lunarToSolar(yy, mm, dd, isInter);
+        if (!solar) throw new Error("\uC74C\uB825 \uB0A0\uC9DC\uB97C \uC591\uB825\uC73C\uB85C \uBCC0\uD658\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB0A0\uC9DC\uB97C \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694.");
+        y = solar.year;
+        m = solar.month;
+        d = solar.day;
+      }
+      const maxD = new Date(y, m, 0).getDate();
+      if (d < 1 || d > maxD) throw new Error("\uB0A0\uC9DC\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC544\uC694.");
+      let hh = 12, mi = 0;
+      if (!unknownTime) {
+        const hS = +hourStr, mS = minuteStr === "" ? 0 : +minuteStr;
+        if (hourStr === "" || isNaN(hS) || hS < 0 || hS > 23) throw new Error("\uD0DC\uC5B4\uB09C \uC2DC(0~23)\uB97C \uC785\uB825\uD558\uAC70\uB098 '\uC2DC\uAC04 \uBAA8\uB984'\uC744 \uC120\uD0DD\uD574 \uC8FC\uC138\uC694.");
+        if (isNaN(mS) || mS < 0 || mS > 59) throw new Error("\uBD84\uC740 0~59 \uC0AC\uC774\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.");
+        hh = hS;
+        mi = mS;
+      }
+      const calTypeLabel = calType === "solar" ? "\uC591\uB825" : calType === "lunarLeap" ? "\uC74C\uB825(\uC724\uB2EC)" : "\uC74C\uB825";
+      const inputDateLabel = calType === "solar" ? `${solarY}\uB144 ${solarM}\uC6D4 ${solarD}\uC77C` : `${lunarY}\uB144 ${calType === "lunarLeap" ? "\uC724" : ""}${lunarM}\uC6D4 ${lunarD}\uC77C`;
+      const convertedSolarLabel = calType !== "solar" ? `${y}\uB144 ${m}\uC6D4 ${d}\uC77C` : null;
+      const timeLabel = unknownTime ? "\uC2DC\uAC04 \uBAA8\uB984" : `${String(hh).padStart(2, "0")}\uC2DC ${String(mi).padStart(2, "0")}\uBD84`;
+      const meta2 = {
+        name: name.trim(),
+        genderLabel: gender === "male" ? "\uB0A8\uC131" : "\uC5EC\uC131",
+        calTypeLabel,
+        inputDateLabel,
+        convertedSolarLabel,
+        timeLabel
+      };
+      return { input: { year: y, month: m, day: d, hour: hh, minute: mi, unknownTime }, meta: meta2 };
+    };
+    const submit = () => {
+      setError("");
+      setResult(null);
+      setMeta(null);
+      let built;
+      try {
+        built = buildInput();
+      } catch (e) {
+        setError(e.message || "\uC785\uB825\uAC12\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694.");
+        return;
+      }
+      setIsLoading(true);
+      setTimeout(() => {
+        try {
+          const r = calcSaju(built.input);
+          r.pillars = deriveSipsungAndStage(r.pillars);
+          setResult(r);
+          setMeta(built.meta);
+          setStep("result");
+          window.scrollTo?.({ top: 0, behavior: "instant" });
+        } catch (e) {
+          setError("\uACC4\uC0B0 \uC911 \uBB38\uC81C\uAC00 \uBC1C\uC0DD\uD588\uC5B4\uC694. \uC785\uB825\uAC12\uC744 \uB2E4\uC2DC \uD655\uC778\uD55C \uB4A4 \uC2DC\uB3C4\uD574 \uC8FC\uC138\uC694.");
+        } finally {
+          setIsLoading(false);
+        }
+      }, 450);
+    };
+    const goBackToForm = () => {
+      setStep("form");
+      window.scrollTo?.({ top: 0, behavior: "instant" });
+    };
+    const saveResultImage = async () => {
+      if (!result) return;
+      setSaveError("");
+      setIsSaving(true);
+      try {
+        if (document.fonts && document.fonts.load) {
+          await Promise.all([
+            document.fonts.load('900 60px "Noto Serif KR"'),
+            document.fonts.load('700 20px "Noto Sans KR"'),
+            document.fonts.load('900 15px "Noto Sans KR"')
+          ]);
+          await document.fonts.ready;
+        }
+        const W = 900, H = 1180;
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#FBF6E9");
+        bg.addColorStop(1, "#F1E7CE");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#8A705A";
+        ctx.font = "700 20px 'Noto Sans KR'";
+        ctx.fillText("\uC120 \uCCA0 \uD559 \uC6D0", W / 2, 78);
+        const titleGrad = ctx.createLinearGradient(0, 90, 0, 170);
+        titleGrad.addColorStop(0, "#E3B94E");
+        titleGrad.addColorStop(1, "#8C6510");
+        ctx.fillStyle = titleGrad;
+        ctx.font = "900 68px 'Noto Serif KR'";
+        ctx.fillText("\uB9CC\uC138\uB825", W / 2, 175);
+        if (meta && meta.name) {
+          ctx.fillStyle = "#4A3524";
+          ctx.font = "700 18px 'Noto Sans KR'";
+          ctx.fillText(`${meta.name}\uB2D8\uC758 \uC0AC\uC8FC\uD314\uC790`, W / 2, 202);
+        }
+        const pillars = [
+          { label: "\uC2DC\uC8FC \u6642\u67F1", p: result.pillars.hour, me: false },
+          { label: "\uC77C\uC8FC \u65E5\u67F1", p: result.pillars.day, me: true },
+          { label: "\uC6D4\uC8FC \u6708\u67F1", p: result.pillars.month, me: false },
+          { label: "\uB144\uC8FC \u5E74\u67F1", p: result.pillars.year, me: false }
+        ];
+        const boxW = 190, boxH = 372, gap = 20;
+        const startX = (W - (boxW * 4 + gap * 3)) / 2;
+        const boxY = 220;
+        pillars.forEach((pl, i) => {
+          const x = startX + i * (boxW + gap);
+          ctx.fillStyle = "#FBF6E9";
+          ctx.strokeStyle = "rgba(74,53,36,.25)";
+          ctx.lineWidth = 1.5;
+          roundRect(ctx, x, boxY, boxW, boxH, 12);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = pl.me ? "#E8722C" : "#B8860B";
+          ctx.fillRect(x, boxY, boxW, 6);
+          ctx.fillStyle = "#8A705A";
+          ctx.font = "700 15px 'Noto Sans KR'";
+          ctx.fillText(pl.label, x + boxW / 2, boxY + 32);
+          if (!pl.p) {
+            ctx.fillStyle = "rgba(74,53,36,.35)";
+            ctx.font = "500 15px 'Noto Sans KR'";
+            ctx.fillText("\uC2DC\uAC04 \uBBF8\uC0C1", x + boxW / 2, boxY + boxH / 2);
+            return;
+          }
+          if (pl.p.ganSipsung) {
+            ctx.fillStyle = "#4A3524";
+            ctx.font = "700 14px 'Noto Sans KR'";
+            ctx.fillText(pl.p.ganSipsung, x + boxW / 2, boxY + 56);
+          }
+          ctx.fillStyle = "#4A3524";
+          ctx.font = "900 58px 'Noto Serif KR'";
+          ctx.fillText(GAN_HANJA[pl.p.g], x + boxW / 2, boxY + 128);
+          ctx.font = "500 14px 'Noto Sans KR'";
+          ctx.fillStyle = "#8A705A";
+          ctx.fillText(`${GAN[pl.p.g]} \xB7 ${GAN_EUMYANG[pl.p.g]}${GAN_OHAENG[pl.p.g]}`, x + boxW / 2, boxY + 150);
+          ctx.fillStyle = "#4A3524";
+          ctx.font = "900 58px 'Noto Serif KR'";
+          ctx.fillText(JI_HANJA[pl.p.j], x + boxW / 2, boxY + 230);
+          ctx.font = "500 14px 'Noto Sans KR'";
+          ctx.fillStyle = "#8A705A";
+          ctx.fillText(`${JI[pl.p.j]} \xB7 ${JI_EUMYANG[pl.p.j]}${JI_OHAENG[pl.p.j]}`, x + boxW / 2, boxY + 252);
+          ctx.fillText(JI_ANIMAL[pl.p.j], x + boxW / 2, boxY + 272);
+          if (pl.p.jiSipsung) {
+            ctx.fillStyle = "#4A3524";
+            ctx.font = "700 14px 'Noto Sans KR'";
+            ctx.fillText(pl.p.jiSipsung, x + boxW / 2, boxY + 300);
+            ctx.fillStyle = "#8A705A";
+            ctx.font = "500 12px 'Noto Sans KR'";
+            ctx.fillText(pl.p.stage, x + boxW / 2, boxY + 320);
+          }
+          if (pl.me) {
+            ctx.fillStyle = "#E8722C";
+            roundRect(ctx, x + boxW - 34, boxY - 14, 34, 34, 8);
+            ctx.fill();
+            ctx.fillStyle = "#FFF9EC";
+            ctx.font = "900 16px 'Noto Serif KR'";
+            ctx.fillText("\u6211", x + boxW - 17, boxY + 9);
+          }
+        });
+        const chartY = boxY + boxH + 60;
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#4A3524";
+        ctx.font = "900 20px 'Noto Sans KR'";
+        ctx.fillText("\uC624\uD589 \uBD84\uD3EC", startX, chartY);
+        let barY = chartY + 30;
+        OHAENG_LIST.forEach((k) => {
+          const w = counts[k] / total * (boxW * 4 + gap * 3 - 120);
+          ctx.fillStyle = "#4A3524";
+          ctx.font = "900 17px 'Noto Sans KR'";
+          ctx.fillText(`${OHAENG_HANJA[k]} ${k}`, startX, barY + 17);
+          ctx.fillStyle = "rgba(74,53,36,.08)";
+          roundRect(ctx, startX + 90, barY, boxW * 4 + gap * 3 - 120, 22, 11);
+          ctx.fill();
+          ctx.fillStyle = OHAENG_COLOR[k];
+          roundRect(ctx, startX + 90, barY, Math.max(w, 4), 22, 11);
+          ctx.fill();
+          ctx.textAlign = "right";
+          ctx.font = "700 15px 'Noto Sans KR'";
+          ctx.fillStyle = "#8A705A";
+          ctx.fillText(String(counts[k]), startX + boxW * 4 + gap * 3, barY + 17);
+          ctx.textAlign = "left";
+          barY += 40;
+        });
+        ctx.font = "500 16px 'Noto Sans KR'";
+        ctx.fillStyle = "#4A3524";
+        const summary = `\uC77C\uAC04 ${GAN_HANJA[result.pillars.day.g]}(${ilgan}) \xB7 \uAC00\uC7A5 \uAC15\uD55C \uC624\uD589\uC740 ${maxEl}(${OHAENG_HANJA[maxEl]})`;
+        ctx.fillText(summary, startX, barY + 20);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#8A705A";
+        ctx.font = "700 14px 'Noto Sans KR'";
+        ctx.fillText("\u4ED9 \xB7 \uC120\uCCA0\uD559\uC6D0 \u842C\u6B72\u66C6", W / 2, H - 40);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("\uC774\uBBF8\uC9C0 \uC0DD\uC131 \uC2E4\uD328");
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `\uC0AC\uC8FC\uD314\uC790_${ilgan}\uC77C\uAC04_\uACB0\uACFC.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        setSaveError("\uC774\uBBF8\uC9C0\uB97C \uB9CC\uB4DC\uB294 \uC911 \uBB38\uC81C\uAC00 \uBC1C\uC0DD\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC2DC\uB3C4\uD574 \uC8FC\uC138\uC694.");
+      } finally {
+        setIsSaving(false);
+      }
+    };
+    const submitCompat = () => {
+      setCompatError("");
+      setCompatResult(null);
+      if (!result) {
+        setCompatError("\uBA3C\uC800 \uB0B4 \uC0AC\uC8FC\uB97C \uC138\uC6CC\uC8FC\uC138\uC694.");
+        return;
+      }
+      try {
+        const yy = +partnerY, mm = +partnerM, dd = +partnerD;
+        if (!yy || yy < 1900 || yy > 2100) throw new Error("\uC0C1\uB300\uBC29 \uC5F0\uB3C4\uB294 1900~2100 \uC0AC\uC774\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.");
+        if (!mm || mm < 1 || mm > 12) throw new Error("\uC0C1\uB300\uBC29 \uC6D4\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.");
+        const maxDd = new Date(yy, mm, 0).getDate();
+        if (!dd || dd < 1 || dd > maxDd) throw new Error(`${mm}\uC6D4\uC740 ${maxDd}\uC77C\uAE4C\uC9C0 \uC788\uC5B4\uC694.`);
+        const pr = calcSaju({ year: yy, month: mm, day: dd, hour: 12, minute: 0, unknownTime: true });
+        const myOhaeng = GAN_OHAENG[result.pillars.day.g];
+        const partnerOhaeng = GAN_OHAENG[pr.pillars.day.g];
+        const rel = ohaengRelation(myOhaeng, partnerOhaeng);
+        setCompatResult({ partnerPillar: pr.pillars.day, myOhaeng, partnerOhaeng, rel });
+      } catch (e) {
+        setCompatError(e.message || "\uACC4\uC0B0 \uC911 \uBB38\uC81C\uAC00 \uBC1C\uC0DD\uD588\uC5B4\uC694. \uC785\uB825\uAC12\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694.");
+      }
+    };
+    const counts = result ? countOhaeng(result.pillars) : null;
+    const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
+    const maxEl = counts ? OHAENG_LIST.reduce((a, b) => counts[a] >= counts[b] ? a : b) : null;
+    const missing = counts ? OHAENG_LIST.filter((k) => counts[k] === 0) : [];
+    const ilgan = result ? GAN[result.pillars.day.g] : null;
+    const daeunForward = result && gender ? gender === "male" === (result.pillars.year.g % 2 === 0) : null;
+    const lunarMaxDay = (() => {
+      const yy = +lunarY, mm = +lunarM;
+      if (!yy || !mm || yy < LUNAR_MIN_YEAR || yy > LUNAR_MAX_YEAR || mm < 1 || mm > 12) return null;
+      try {
+        return lunarMonthDays(yy, mm, calType === "lunarLeap");
+      } catch {
+        return null;
+      }
+    })();
+    return /* @__PURE__ */ React.createElement("div", { className: "sc-root" }, /* @__PURE__ */ React.createElement("style", null, css), /* @__PURE__ */ React.createElement("div", { className: "sc-wrap" }, step === "form" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("header", { className: "sc-header" }, /* @__PURE__ */ React.createElement("div", { className: "sc-brand" }, "\uC120 \uCCA0 \uD559 \uC6D0"), /* @__PURE__ */ React.createElement("div", { className: "sc-title-wrap" }, /* @__PURE__ */ React.createElement("h1", { className: "sc-title" }, "\uB9CC\uC138\uB825"), /* @__PURE__ */ React.createElement("span", { className: "sc-title-seal" }, "\u5148")), /* @__PURE__ */ React.createElement("a", { className: "sc-store-link", href: withUTM(STORE_URL, "header"), target: "_blank", rel: "noopener noreferrer" }, "\uC0AC\uC8FC \uC0C1\uB2F4 \uC608\uC57D\uD558\uAE30"), /* @__PURE__ */ React.createElement("div", { className: "sc-charm" }, /* @__PURE__ */ React.createElement(Charm, null))), /* @__PURE__ */ React.createElement("section", { className: "sc-card" }, /* @__PURE__ */ React.createElement("span", { className: "sc-label" }, "\uC774\uB984 (\uC120\uD0DD)"), /* @__PURE__ */ React.createElement("input", { className: "sc-input", style: { textAlign: "left", marginBottom: 22 }, type: "text", placeholder: "\uD64D\uAE38\uB3D9", value: name, onChange: (e) => setName(e.target.value), "aria-label": "\uC774\uB984", maxLength: 20 }), /* @__PURE__ */ React.createElement("span", { className: "sc-label" }, "\uC131\uBCC4"), /* @__PURE__ */ React.createElement("div", { className: "sc-type-tabs" }, [["male", "\uB0A8\uC131"], ["female", "\uC5EC\uC131"]].map(([k, label]) => /* @__PURE__ */ React.createElement("button", { key: k, type: "button", className: "sc-type-btn" + (gender === k ? " active" : ""), onClick: () => setGender(k) }, label))), /* @__PURE__ */ React.createElement("span", { className: "sc-label" }, "\uB2EC\uB825 \uC885\uB958"), /* @__PURE__ */ React.createElement("div", { className: "sc-type-tabs" }, [["solar", "\uC591\uB825"], ["lunar", "\uC74C\uB825"], ["lunarLeap", "\uC74C\uB825(\uC724\uB2EC)"]].map(([k, label]) => /* @__PURE__ */ React.createElement("button", { key: k, type: "button", className: "sc-type-btn" + (calType === k ? " active" : ""), onClick: () => setCalType(k) }, label))), calType === "solar" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { className: "sc-label" }, "\uC0DD\uB144\uC6D4\uC77C (\uC591\uB825)"), /* @__PURE__ */ React.createElement("div", { className: "sc-row" }, /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "1995", value: solarY, onChange: (e) => setSolarY(e.target.value), "aria-label": "\uC5F0\uB3C4" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uB144")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "7", value: solarM, onChange: (e) => setSolarM(e.target.value), "aria-label": "\uC6D4" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC6D4")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "15", value: solarD, onChange: (e) => setSolarD(e.target.value), "aria-label": "\uC77C" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC77C")))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { className: "sc-label" }, "\uC0DD\uB144\uC6D4\uC77C (", calType === "lunarLeap" ? "\uC74C\uB825\xB7\uC724\uB2EC" : "\uC74C\uB825", ")"), /* @__PURE__ */ React.createElement("div", { className: "sc-row" }, /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "1995", value: lunarY, onChange: (e) => setLunarY(e.target.value), "aria-label": "\uC74C\uB825 \uC5F0\uB3C4" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uB144")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "7", value: lunarM, onChange: (e) => setLunarM(e.target.value), "aria-label": "\uC74C\uB825 \uC6D4" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC6D4")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "15", value: lunarD, onChange: (e) => setLunarD(e.target.value), "aria-label": "\uC74C\uB825 \uC77C" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC77C"))), lunarMaxDay && /* @__PURE__ */ React.createElement("div", { className: "sc-hint" }, "\uC774 \uB2EC\uC740 ", lunarMaxDay, "\uC77C\uAE4C\uC9C0 \uC788\uC5B4\uC694.")), /* @__PURE__ */ React.createElement("span", { className: "sc-label", style: { marginTop: 22, display: "block" } }, "\uD0DC\uC5B4\uB09C \uC2DC\uAC04"), /* @__PURE__ */ React.createElement("div", { className: "sc-row" }, /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "14", value: hourStr, onChange: (e) => setHourStr(e.target.value), disabled: unknownTime, style: unknownTime ? { opacity: 0.4 } : null, "aria-label": "\uD0DC\uC5B4\uB09C \uC2DC" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC2DC")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "30", value: minuteStr, onChange: (e) => setMinuteStr(e.target.value), disabled: unknownTime, style: unknownTime ? { opacity: 0.4 } : null, "aria-label": "\uD0DC\uC5B4\uB09C \uBD84" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uBD84"))), /* @__PURE__ */ React.createElement("div", { className: "sc-checks" }, /* @__PURE__ */ React.createElement("label", { className: "sc-check" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: unknownTime, onChange: (e) => setUnknownTime(e.target.checked) }), "\uC2DC\uAC04 \uBAA8\uB984")), /* @__PURE__ */ React.createElement("button", { className: "sc-btn", onClick: submit, disabled: isLoading }, isLoading ? /* @__PURE__ */ React.createElement("span", { className: "sc-spinner", "aria-label": "\uACC4\uC0B0 \uC911" }) : "\uC0AC\uC8FC \uBCF4\uB7EC\uAC00\uAE30"), error && /* @__PURE__ */ React.createElement("div", { className: "sc-error" }, error))), step === "result" && result && meta && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "sc-result-header" }, /* @__PURE__ */ React.createElement("button", { className: "sc-back-btn", onClick: goBackToForm, "aria-label": "\uB2E4\uC2DC \uC785\uB825\uD558\uAE30" }, "\u2190"), /* @__PURE__ */ React.createElement("span", { className: "sc-result-header-title" }, "\uC0AC\uC8FC \uBA85\uC2DD"), /* @__PURE__ */ React.createElement("span", { style: { width: 22 } })), /* @__PURE__ */ React.createElement("div", { className: "sc-section-title" }, meta.name ? `${meta.name}\uB2D8\uC758 \uC0AC\uC8FC\uBA85\uC2DD` : "\uC0AC\uC8FC\uBA85\uC2DD", " \u547D\u5F0F"), /* @__PURE__ */ React.createElement("section", { className: "sc-card sc-summary-card" }, /* @__PURE__ */ React.createElement("table", { className: "sc-summary-table" }, /* @__PURE__ */ React.createElement("tbody", null, meta.name && /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "\uC774\uB984"), /* @__PURE__ */ React.createElement("td", null, meta.name)), /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "\uC131\uBCC4"), /* @__PURE__ */ React.createElement("td", null, meta.genderLabel)), /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "\uB2EC\uB825"), /* @__PURE__ */ React.createElement("td", null, meta.calTypeLabel)), /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "\uC0DD\uB144\uC6D4\uC77C"), /* @__PURE__ */ React.createElement("td", null, meta.inputDateLabel, meta.convertedSolarLabel && /* @__PURE__ */ React.createElement("span", { className: "sc-summary-sub" }, " (\uC591\uB825 ", meta.convertedSolarLabel, ")"))), /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "\uD0DC\uC5B4\uB09C \uC2DC\uAC04"), /* @__PURE__ */ React.createElement("td", null, meta.timeLabel))))), /* @__PURE__ */ React.createElement("div", { className: "sc-pillars" }, /* @__PURE__ */ React.createElement(Pillar, { name: "\uC2DC\uC8FC \u6642\u67F1", p: result.pillars.hour }), /* @__PURE__ */ React.createElement(Pillar, { name: "\uC77C\uC8FC \u65E5\u67F1", p: result.pillars.day, isMe: true }), /* @__PURE__ */ React.createElement(Pillar, { name: "\uC6D4\uC8FC \u6708\u67F1", p: result.pillars.month }), /* @__PURE__ */ React.createElement(Pillar, { name: "\uB144\uC8FC \u5E74\u67F1", p: result.pillars.year })), /* @__PURE__ */ React.createElement("button", { className: "sc-save-btn", onClick: saveResultImage, disabled: isSaving }, isSaving ? "\uC774\uBBF8\uC9C0 \uB9CC\uB4DC\uB294 \uC911\u2026" : "\uACB0\uACFC \uC774\uBBF8\uC9C0\uB85C \uC800\uC7A5"), saveError && /* @__PURE__ */ React.createElement("div", { className: "sc-error" }, saveError), /* @__PURE__ */ React.createElement("div", { className: "sc-section-title" }, "\uC624\uD589 \uBD84\uD3EC \u4E94\u884C\u5206\u5E03"), /* @__PURE__ */ React.createElement("section", { className: "sc-card" }, /* @__PURE__ */ React.createElement("div", { className: "sc-bars" }, OHAENG_LIST.map((k) => /* @__PURE__ */ React.createElement("div", { className: "sc-bar-row", key: k }, /* @__PURE__ */ React.createElement("div", { className: "sc-bar-name", style: { color: OHAENG_COLOR[k] } }, OHAENG_HANJA[k], " ", k), /* @__PURE__ */ React.createElement("div", { className: "sc-bar-track" }, /* @__PURE__ */ React.createElement("div", { className: "sc-bar-fill", style: { width: `${counts[k] / total * 100}%`, background: OHAENG_COLOR[k] } })), /* @__PURE__ */ React.createElement("div", { className: "sc-bar-count" }, counts[k]))))), /* @__PURE__ */ React.createElement("div", { className: "sc-section-title" }, "\uD480\uC774 \u89E3\u8AAA"), /* @__PURE__ */ React.createElement("section", { className: "sc-card sc-analysis" }, /* @__PURE__ */ React.createElement("p", null, "\uB098\uB97C \uB098\uD0C0\uB0B4\uB294 \uAE00\uC790(\uC77C\uAC04)\uB294 ", /* @__PURE__ */ React.createElement("strong", null, GAN_HANJA[result.pillars.day.g], "(", ilgan, ")"), ", ", /* @__PURE__ */ React.createElement("strong", null, GAN_EUMYANG[result.pillars.day.g], "\uC758 ", GAN_OHAENG[result.pillars.day.g], "(", OHAENG_HANJA[GAN_OHAENG[result.pillars.day.g]], ")"), " \uAE30\uC6B4\uC785\uB2C8\uB2E4. ", ILGAN_DESC[ilgan]), /* @__PURE__ */ React.createElement("p", null, "\uC5EC\uB35F \uAE00\uC790 \uC911 \uAC00\uC7A5 \uAC15\uD55C \uC624\uD589\uC740 ", /* @__PURE__ */ React.createElement("strong", null, maxEl, "(", OHAENG_HANJA[maxEl], ")"), " \u2014 ", OHAENG_KEYWORD[maxEl], "\uC758 \uAE30\uC6B4\uC774 \uB450\uB4DC\uB7EC\uC9D1\uB2C8\uB2E4.", missing.length > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, " \uBC18\uBA74 ", /* @__PURE__ */ React.createElement("strong", null, missing.map((k) => `${k}(${OHAENG_HANJA[k]})`).join(", ")), " \uAE30\uC6B4\uC740 \uC0AC\uC8FC\uC5D0 \uB4DC\uB7EC\uB098 \uC788\uC9C0 \uC54A\uC544, \uD574\uB2F9 \uC624\uD589\uC774 \uC0C1\uC9D5\uD558\uB294 \uC601\uC5ED(", missing.map((k) => OHAENG_KEYWORD[k].split(" \xB7 ")[0]).join(", "), ")\uC744 \uC758\uC2DD\uC801\uC73C\uB85C \uCC44\uC6CC\uC8FC\uBA74 \uADE0\uD615\uC5D0 \uB3C4\uC6C0\uC774 \uB41C\uB2E4\uACE0 \uBD05\uB2C8\uB2E4."), missing.length === 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, " \uB2E4\uC12F \uC624\uD589\uC774 \uBAA8\uB450 \uAC16\uCDB0\uC838 \uC788\uC5B4 \uADE0\uD615\uC774 \uC798 \uC7A1\uD78C \uAD6C\uC131\uC785\uB2C8\uB2E4.")), daeunForward !== null && /* @__PURE__ */ React.createElement("p", null, "\uB300\uC6B4\uC740 ", /* @__PURE__ */ React.createElement("strong", null, daeunForward ? "\uC21C\uD589(\u9806\u884C)" : "\uC5ED\uD589(\u9006\u884C)"), "\uC73C\uB85C \uD750\uB985\uB2C8\uB2E4 \u2014 ", daeunForward ? "\uB098\uC774\uAC00 \uB4E4\uC218\uB85D \uC6D4\uC8FC\uB97C \uB530\uB77C \uC55E\uC73C\uB85C \uB098\uC544\uAC00\uB294 \uD750\uB984\uC774\uC5D0\uC694." : "\uB098\uC774\uAC00 \uB4E4\uC218\uB85D \uC6D4\uC8FC\uB97C \uAC70\uC2AC\uB7EC \uC62C\uB77C\uAC00\uB294 \uD750\uB984\uC774\uC5D0\uC694.", " \uC815\uD655\uD55C \uB300\uC6B4\uC218(\uBA87 \uC0B4\uC5D0 \uBC14\uB00C\uB294\uC9C0)\uC640 \uD604\uC7AC \uB300\uC6B4\uC758 \uAE38\uD749\uC740 \uC804\uBB38 \uC0C1\uB2F4\uC5D0\uC11C \uC9DA\uC5B4\uB4DC\uB9BD\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("p", null, "\uB354 \uAE4A\uC740 \uD480\uC774 \u2014 \uB300\uC6B4\uC758 \uD750\uB984, \uC62C\uD574\uC758 \uC6B4\uC138, \uAD81\uD569 \u2014 \uB294 \uC804\uBB38 \uC0C1\uB2F4\uC5D0\uC11C \uC815\uD655\uD558\uAC8C \uD655\uC778\uD558\uC2E4 \uC218 \uC788\uC2B5\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("a", { className: "sc-cta", href: withUTM(STORE_URL, "analysis_result"), target: "_blank", rel: "noopener noreferrer" }, "\uB0B4 \uC0AC\uC8FC, \uC804\uBB38\uAC00\uC5D0\uAC8C \uC81C\uB300\uB85C \uD480\uC5B4\uBCF4\uAE30 \u2192"), /* @__PURE__ */ React.createElement("div", { className: "sc-note" }, "\xB7 \uC808\uAE30(\uD0DC\uC591 \uD669\uACBD) \uAE30\uC900\uC73C\uB85C \uB144\uC8FC\xB7\uC6D4\uC8FC\uB97C \uACC4\uC0B0\uD569\uB2C8\uB2E4. \uC785\uCD98 \uC774\uC804 \uCD9C\uC0DD\uC740 \uC804\uB144\uB3C4 \uC0AC\uC8FC\uB85C \uBD05\uB2C8\uB2E4. (\uC0AC\uC8FC \uAE30\uC900\uB144: ", result.sajuYear, "\uB144)", /* @__PURE__ */ React.createElement("br", null), "\xB7 \uC74C\uB825 \u2194 \uC591\uB825 \uBCC0\uD658\uC740 \uD55C\uAD6D\uCC9C\uBB38\uC5F0\uAD6C\uC6D0(KASI) \uACF5\uC778 \uB370\uC774\uD130\uB97C \uAE30\uC900\uC73C\uB85C \uD569\uB2C8\uB2E4.", /* @__PURE__ */ React.createElement("br", null), "\xB7 23:00~23:59 \uCD9C\uC0DD\uC740 \uB2E4\uC74C\uB0A0 \uC77C\uC8FC\xB7\uC2DC\uC8FC\uB85C \uACC4\uC0B0\uD569\uB2C8\uB2E4(\uD1B5\uC0C1 \uB9CC\uC138\uB825 \uAD00\uD589\uC778 \uC57C\uC790\uC2DC \uAE30\uC900).", /* @__PURE__ */ React.createElement("br", null), "\xB7 \uBCF8 \uD480\uC774\uB294 \uC624\uD589\uC758 \uC77C\uBC18\uC801 \uC0C1\uC9D5\uC744 \uC815\uB9AC\uD55C \uCC38\uACE0\uC6A9 \uCF58\uD150\uCE20\uC785\uB2C8\uB2E4.")), /* @__PURE__ */ React.createElement("div", { className: "sc-section-title" }, "\uAC04\uB2E8 \uAD81\uD569 \uBBF8\uB9AC\uBCF4\uAE30 \u76F8\u6027"), /* @__PURE__ */ React.createElement("section", { className: "sc-card" }, /* @__PURE__ */ React.createElement("span", { className: "sc-label" }, "\uC0C1\uB300\uBC29 \uC0DD\uB144\uC6D4\uC77C (\uC591\uB825)"), /* @__PURE__ */ React.createElement("div", { className: "sc-row" }, /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "1996", value: partnerY, onChange: (e) => setPartnerY(e.target.value), "aria-label": "\uC0C1\uB300\uBC29 \uC5F0\uB3C4" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uB144")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "3", value: partnerM, onChange: (e) => setPartnerM(e.target.value), "aria-label": "\uC0C1\uB300\uBC29 \uC6D4" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC6D4")), /* @__PURE__ */ React.createElement("div", { className: "sc-field" }, /* @__PURE__ */ React.createElement("input", { className: "sc-input", inputMode: "numeric", placeholder: "22", value: partnerD, onChange: (e) => setPartnerD(e.target.value), "aria-label": "\uC0C1\uB300\uBC29 \uC77C" }), /* @__PURE__ */ React.createElement("div", { className: "sc-unit" }, "\uC77C"))), /* @__PURE__ */ React.createElement("button", { className: "sc-btn", onClick: submitCompat, style: { letterSpacing: 4 } }, "\uAD81\uD569 \uBBF8\uB9AC\uBCF4\uAE30"), compatError && /* @__PURE__ */ React.createElement("div", { className: "sc-error" }, compatError), compatResult && /* @__PURE__ */ React.createElement("div", { className: "sc-compat-result" }, /* @__PURE__ */ React.createElement("div", { className: "sc-compat-pair" }, /* @__PURE__ */ React.createElement("div", { className: "sc-compat-person" }, /* @__PURE__ */ React.createElement("div", { className: "sc-compat-hanja", style: { color: OHAENG_COLOR[compatResult.myOhaeng] } }, GAN_HANJA[result.pillars.day.g]), /* @__PURE__ */ React.createElement("div", { className: "sc-compat-name" }, "\uB098 \xB7 ", compatResult.myOhaeng, "(", OHAENG_HANJA[compatResult.myOhaeng], ")")), /* @__PURE__ */ React.createElement("div", { className: "sc-compat-mark" }, compatResult.rel.type === "\uC0C1\uC0DD" ? "\u751F" : compatResult.rel.type === "\uBE44\uD654" ? "\u6BD4" : "\u524B"), /* @__PURE__ */ React.createElement("div", { className: "sc-compat-person" }, /* @__PURE__ */ React.createElement("div", { className: "sc-compat-hanja", style: { color: OHAENG_COLOR[compatResult.partnerOhaeng] } }, GAN_HANJA[compatResult.partnerPillar.g]), /* @__PURE__ */ React.createElement("div", { className: "sc-compat-name" }, "\uC0C1\uB300 \xB7 ", compatResult.partnerOhaeng, "(", OHAENG_HANJA[compatResult.partnerOhaeng], ")"))), /* @__PURE__ */ React.createElement("div", { className: "sc-compat-type" }, compatResult.rel.type, " \uAD00\uACC4"), /* @__PURE__ */ React.createElement("p", { className: "sc-compat-desc" }, compatResult.rel.desc), /* @__PURE__ */ React.createElement("a", { className: "sc-cta", href: withUTM(STORE_URL, "compat_preview"), target: "_blank", rel: "noopener noreferrer" }, "\uC815\uD655\uD55C \uAD81\uD569, 8\uAE00\uC790\uB85C \uC81C\uB300\uB85C \uBCF4\uAE30 \u2192"), /* @__PURE__ */ React.createElement("div", { className: "sc-note" }, "\xB7 \uC774 \uACB0\uACFC\uB294 \uC77C\uAC04(\uB098\uB97C \uC0C1\uC9D5\uD558\uB294 \uAE00\uC790)\uB9CC \uBE44\uAD50\uD55C \uAC04\uB2E8 \uBBF8\uB9AC\uBCF4\uAE30\uC608\uC694. \uC2E4\uC81C \uAD81\uD569\uC740 \uC0AC\uC8FC 8\uAE00\uC790\uB97C \uD568\uAED8 \uBD10\uC57C \uC815\uD655\uD569\uB2C8\uB2E4."))), /* @__PURE__ */ React.createElement("div", { className: "sc-section-title" }, "\uC0C1\uB2F4 \uC548\uB0B4 \u76F8\u8AC7\u6848\u5167"), /* @__PURE__ */ React.createElement("section", { className: "sc-card" }, /* @__PURE__ */ React.createElement("ul", { className: "sc-menu" }, MENU.map((m) => /* @__PURE__ */ React.createElement("li", { key: m.name }, /* @__PURE__ */ React.createElement("span", { className: "sc-menu-icon" }, m.icon), /* @__PURE__ */ React.createElement("span", null, m.name), /* @__PURE__ */ React.createElement("span", { className: "dots" }), /* @__PURE__ */ React.createElement("span", { className: "price" }, m.price)))), /* @__PURE__ */ React.createElement("div", { className: "sc-reserve" }, "\uC0C1\uB2F4 \uC608\uC57D\uC81C \xB7 \uC120\uC785\uAE08"), /* @__PURE__ */ React.createElement("a", { className: "sc-cta", href: withUTM(STORE_URL, "price_table"), target: "_blank", rel: "noopener noreferrer" }, "\uC2A4\uB9C8\uD2B8\uC2A4\uD1A0\uC5B4\uC5D0\uC11C \uC608\uC57D\uD558\uAE30"))), /* @__PURE__ */ React.createElement("footer", { className: "sc-footer" }, "\u4ED9 \xB7 \uC120\uCCA0\uD559\uC6D0 \u842C\u6B72\u66C6")), /* @__PURE__ */ React.createElement("div", { className: "sc-floating-bar" }, /* @__PURE__ */ React.createElement("a", { className: "sc-float-store", href: withUTM(STORE_URL, "floating_bar"), target: "_blank", rel: "noopener noreferrer", "aria-label": "\uC2A4\uB9C8\uD2B8\uC2A4\uD1A0\uC5B4 \uC0AC\uC8FC \uC0C1\uB2F4 \uC608\uC57D" }, "\uC0C1\uB2F4 \uC608\uC57D\uD558\uAE30")));
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(ManseryeokSeoncheol, null));
+})();
+
+</script>
