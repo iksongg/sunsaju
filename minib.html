@@ -792,6 +792,26 @@
     display: inline-block;
     margin: 4px 0;
   }
+  .deposit-box {
+    margin-top: 12px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: rgba(181, 61, 46, 0.06);
+    border: 1px solid rgba(181, 61, 46, 0.28);
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .deposit-box strong {
+    color: var(--seal);
+  }
+  .field-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.48;
+    color: var(--seal);
+    font-weight: 600;
+  }
   .copy-status {
     margin-top: 8px;
     font-size: 13px;
@@ -1096,6 +1116,10 @@
       <label class="field-label" for="c-question">궁금한 점</label>
       <textarea class="textarea-input" id="c-question" placeholder="지금 제일 답답한 고민이나 궁금한 점을 편하게 적어주세요."></textarea>
 
+      <label class="field-label" for="c-depositor">입금자명</label>
+      <input class="text-input" id="c-depositor" type="text" placeholder="예: 홍길동 (실제 입금하시는 분 성함)">
+      <div class="field-hint">※ 적어주신 입금자명과 실제 입금해 주신 분의 성함이 일치해야 상담이 원활하게 진행됩니다.</div>
+
       <button type="button" class="primary-btn" id="copy-apply-btn">신청 문구 복사하기</button>
       <div class="copy-status" id="copy-status" role="status"></div>
       <textarea id="copy-preview" class="textarea-input" readonly style="display:none; margin-top:8px; font-size:13px;"></textarea>
@@ -1105,6 +1129,12 @@
         <a href="tel:010-555-0100">010-555-0100</a>
         <div class="note-sm" style="margin-top:2px;">시안용 예시 번호입니다. 복사한 글을 이 번호로 붙여 넣어 보내주시면 확인하고 답장드릴게요.</div>
         <div class="note-sm">적으신 내용은 이 앱에서 어디로도 자동 전송되지 않습니다. 직접 문자를 보내셔야 신청됩니다.</div>
+      </div>
+
+      <div class="deposit-box">
+        <div><strong>입금 안내 · 선입금 후 상담 진행</strong></div>
+        <div style="margin-top:4px;">계좌에 먼저 입금해 주셔야 확인 후 상담이 진행됩니다.</div>
+        <div class="note-sm" style="margin-top:4px;">실제 입금 계좌는 신청 문자 확인 후 안내해 드립니다. (입금자명과 실제 입금하신 분 성함이 같아야 빠르게 확인됩니다.)</div>
       </div>
 
       <div style="margin-top:12px;">
@@ -1839,7 +1869,8 @@
     const time = document.getElementById("c-time").value.trim() || "모름";
     const type = document.getElementById("c-type").value;
     const q = document.getElementById("c-question").value.trim() || "(없음)";
-    const msg = `[미니비(miniB) 상담 신청]\n- 이름/별명: ${name}\n- 생년월일: ${birth} (${cal})\n- 태어난 시간: ${time}\n- 원하는 상담: ${type}\n- 궁금한 점: ${q}`;
+    const depositor = document.getElementById("c-depositor").value.trim() || "(미입력)";
+    const msg = `[미니비(miniB) 상담 신청]\n- 이름/별명: ${name}\n- 생년월일: ${birth} (${cal})\n- 태어난 시간: ${time}\n- 원하는 상담: ${type}\n- 궁금한 점: ${q}\n- 입금자명: ${depositor}`;
     const status = document.getElementById("copy-status");
     const preview = document.getElementById("copy-preview");
     preview.value = msg;
